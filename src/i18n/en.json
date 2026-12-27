@@ -16,6 +16,8 @@
   "toast.copied_server": "Copied server URL",
   "toast.copied_url": "Copied combined URL",
   "toast.copied_guidance": "Copied encoder guidance",
+  "toast.stream_ended": "Stream ended",
+  "errors.clipboard": "Clipboard failed: {message}",
   "screen.too_small": "Terminal too small — resize to at least 80×24",
   "session.title": "Session",
   "setup.title": "Broadcast Setup",

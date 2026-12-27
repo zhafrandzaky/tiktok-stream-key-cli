@@ -1,5 +1,7 @@
+pub mod app;
 pub mod clipboard;
 pub mod config;
+pub mod events;
 pub mod i18n;
 pub mod quality;
 pub mod session;

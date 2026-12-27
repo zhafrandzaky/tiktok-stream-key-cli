@@ -16,6 +16,8 @@
   "toast.copied_server": "URL server disalin",
   "toast.copied_url": "URL gabungan disalin",
   "toast.copied_guidance": "Panduan encoder disalin",
+  "toast.stream_ended": "Siaran dihentikan",
+  "errors.clipboard": "Gagal menyalin: {message}",
   "screen.too_small": "Terminal terlalu kecil — perbesar ke minimal 80×24",
   "session.title": "Sesi",
   "setup.title": "Persiapan Siaran",
