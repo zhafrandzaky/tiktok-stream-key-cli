@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` on pushes and pull requests to `main`.
+- Branch ruleset `main-protection` on `main`: pull requests required (0 approvals), required CI check `test`, force-push and deletion blocked, repository-admin bypass for emergencies.
+- Community files: MIT `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and GitHub issue/PR templates.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
@@ -22,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rate-limit handling that shows `Retry-After` and suppresses further API requests during the cooldown.
 - Config persistence for language, theme, and last source id only (0600 on Unix); cookies and stream keys are never written to disk or logs.
 - Test suite: 123 tests covering unit logic, wiremock HTTP integration, session verification, CLI flags, and golden TUI snapshots; `cargo fmt` and `cargo clippy -D warnings` clean.
-- Documentation: README, design spec, implementation plan, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, and GitHub issue/PR templates.
+- Documentation: README, design spec, implementation plan, MIT LICENSE, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, CHANGELOG, and GitHub issue/PR templates.
 
 ### Fixed
 

@@ -37,6 +37,8 @@ cargo test
 - Do not add `third_party` or `use_virtual_stream` to TikTok request forms (they trigger API error `20800`).
 - Live tests that create a TikTok room must end it immediately with `finish_abnormal`.
 
+GitHub Actions runs the same gates automatically on every pull request to `main` via `.github/workflows/ci.yml` (job name `test`). The `test` check must pass before merging.
+
 ## Secrets and Privacy Rules
 
 - Never commit cookies, `sessionid` values, browser profile databases, storage-state files, stream keys, or `config.toml`.
@@ -57,7 +59,30 @@ chore: update dependencies
 
 Keep commits focused; explain the why in the body when it is not obvious.
 
-## Pull Requests
+## Branching and Pull Request Workflow
+
+`main` is protected by the `main-protection` ruleset: direct changes require a pull request, the required CI status check `test` must pass, and force pushes/deletions are blocked (repository admins have an emergency bypass only).
+
+1. Create a topic branch from `main`:
+
+   ```bash
+   git switch main
+   git pull
+   git switch -c feat/my-change
+   ```
+
+2. Make focused commits using Conventional Commits.
+3. Push the branch and open a pull request against `main`:
+
+   ```bash
+   git push -u origin feat/my-change
+   gh pr create --base main --fill
+   ```
+
+4. Wait for CI (`.github/workflows/ci.yml`, job `test`) to pass. Check status with `gh pr checks --watch` or the Actions tab.
+5. Merge the PR (merge, squash, or rebase are allowed) and delete the topic branch.
+
+Pull request expectations:
 
 - Describe the user-visible change and link the related issue if any.
 - List the verification commands you ran and their results.

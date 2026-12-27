@@ -16,11 +16,12 @@ Closes #<!-- issue number -->
 
 ## Testing
 
-Commands run and results:
+Commands run locally and results (CI job `test` runs the first three automatically on this PR and must pass):
 
 - [ ] `cargo fmt --check`
 - [ ] `cargo clippy --all-targets -- -D warnings`
 - [ ] `cargo test`
+- [ ] CI check `test` is green (required by the `main-protection` ruleset)
 - [ ] Manual TUI check (describe terminal/OS and steps)
 - [ ] Live smoke test, if applicable (room created and ended; `live_status` confirmed Offline)
 
