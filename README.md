@@ -4,7 +4,7 @@ A standalone full-screen terminal UI (TUI) written in Rust for obtaining TikTok 
 
 It imports a logged-in TikTok session directly from an installed desktop browser profile (Firefox, Chrome, or Chromium), lets you configure the broadcast (title, topic, game tag, age restriction, orientation), creates the LIVE room through TikTok's Webcast API, and presents copyable credentials plus generic encoder guidance.
 
-![Rust](https://img.shields.io/badge/Rust-2021-orange) ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue)
+![Rust](https://img.shields.io/badge/Rust-2021-orange) ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ## Features
 
@@ -138,3 +138,20 @@ Requires a TikTok-logged-in browser profile. **A real create-room call will star
 - **"Terminal too small"** — resize the terminal to at least 80 columns × 24 rows.
 - **Clipboard copy fails** — the CLI tries OSC 52 terminal clipboard; if unsupported, values remain visible on the credentials screen for manual selection/copy.
 - **Settings not saved** — check write permissions for the config directory; a non-fatal warning toast is shown.
+
+## Disclaimer
+
+This is an unofficial, community-made tool. It is **not affiliated with, endorsed by, or sponsored by TikTok or ByteDance**. It uses TikTok web endpoints that are not a public, stable API and may change or stop working at any time. Using automation against TikTok may violate its Terms of Service and could lead to account restrictions — use at your own risk. You are responsible for the content you stream and for complying with applicable laws and platform rules.
+
+Never share your TikTok cookies, session data, storage-state files, stream keys, or full `config.toml` in issues, discussions, or screenshots.
+
+## Contributing, Security & Conduct
+
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Report security issues privately via [SECURITY.md](SECURITY.md); do not open public issues for leaked credentials or vulnerabilities.
+- Community expectations are described in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Licensed under the [MIT License](LICENSE). Copyright © 2026 zhafrandzaky.

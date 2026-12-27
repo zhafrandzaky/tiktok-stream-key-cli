@@ -2,6 +2,12 @@
 name = "tiktok-stream-key-cli"
 version = "0.1.0"
 edition = "2021"
+description = "Full-screen TUI to obtain TikTok LIVE RTMP credentials for OBS and other streaming apps"
+license = "MIT"
+repository = "https://github.com/zhafrandzaky/tiktok-stream-key-cli"
+readme = "README.md"
+keywords = ["tiktok", "live", "rtmp", "obs", "tui"]
+categories = ["command-line-utilities"]
 
 [lib]
 name = "tiktok_stream_key_cli"
