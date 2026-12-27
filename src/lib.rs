@@ -7,3 +7,4 @@ pub mod quality;
 pub mod session;
 pub mod text_input;
 pub mod tiktok;
+pub mod ui;

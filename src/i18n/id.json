@@ -19,6 +19,8 @@
   "toast.stream_ended": "Siaran dihentikan",
   "errors.clipboard": "Gagal menyalin: {message}",
   "screen.too_small": "Terminal terlalu kecil — perbesar ke minimal 80×24",
+  "screen.no_session": "Belum ada sesi",
+  "screen.footer_global": "? Bantuan · s Pengaturan · q Keluar",
   "session.title": "Sesi",
   "setup.title": "Persiapan Siaran",
   "credentials.title": "Kredensial RTMP",

@@ -19,6 +19,8 @@
   "toast.stream_ended": "Stream ended",
   "errors.clipboard": "Clipboard failed: {message}",
   "screen.too_small": "Terminal too small — resize to at least 80×24",
+  "screen.no_session": "No session",
+  "screen.footer_global": "? Help · s Settings · q Quit",
   "session.title": "Session",
   "setup.title": "Broadcast Setup",
   "credentials.title": "RTMP Credentials",
