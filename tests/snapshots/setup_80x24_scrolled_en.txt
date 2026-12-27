@@ -1,0 +1,24 @@
+ ● TikTok Live Studio CLI  ·  Broadcast Setup  ·  Chrome — Default    EN · DARK
+ ╭ Broadcast Setup ───────────────────────────────────────────────────────────╮
+ │                                                                            │
+ │ ▸ Title  24/100                                                            │
+ │    Ngobrol santai malam ini▌                                               │
+ │   Topic: Gaming (5)                                                        │
+ │   Game tag (optional): None                                                │
+ │   Age restriction:  [Off]    [18+]                                         │
+ │   Sent as age_restricted=4; TikTok may not persist it.                     │
+ │   Orientation:  [Portrait]    [Landscape]                                  │
+ │    [ Create Broadcast ]                                                    │
+ │    [ Switch Session ]                                                      │
+ │                                                                            │
+ │ ── Session & Guidance ──                                                   │
+ │ Source: Chrome — Default                                                   │
+ │ @truegod4k                                                                 │
+ │                                                                            │
+ │ Configure title, topic, age, and orientation. TikTok only confirms topic   │
+ │ in its response; title, age, and game tag show warnings when unconfirmed.  │
+ │                                                                            │
+ │ Vertical 9:16 output — recommended for mobile LIVE.                        │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ Tab Move · Enter · PgUp/PgDn Scroll · ? Help · q Quit

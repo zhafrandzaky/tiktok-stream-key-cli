@@ -156,7 +156,9 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
         Overlay::Error(_) => tr(lang, "error.hints"),
         Overlay::None => match app.screen {
             Screen::Session => tr(lang, "session.footer"),
+            Screen::Setup if area.width < 100 => tr(lang, "setup.footer_narrow"),
             Screen::Setup => tr(lang, "setup.footer"),
+            Screen::Credentials if area.width < 100 => tr(lang, "credentials.footer_narrow"),
             Screen::Credentials => tr(lang, "credentials.footer"),
         },
     };

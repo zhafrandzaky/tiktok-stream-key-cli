@@ -56,9 +56,9 @@ CLI flags:
 |---|---|
 | Global | `?` help · `s` settings · `q` quit (confirm if live) · `Ctrl+C` quit |
 | Session | `↑`/`↓` select · `Enter` use session · `r` rescan profiles |
-| Broadcast Setup | `Tab`/`Shift+Tab`/`↑`/`↓` move · `Enter` activate · type to edit title (bracketed paste supported) · `r` reload topics · `e` end existing live stream · `a` switch session |
-| Topic Picker | type to search · `Tab`/`Shift+Tab` switch tab · `↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` move · `Enter` select · `Esc` cancel |
-| RTMP Credentials | `c` copy key · `u` copy server · `f` copy combined URL · `g` copy encoder guidance · `v` reveal/mask key · `[`/`]` change quality · `r` refresh status · `e` end stream · `a` switch session |
+| Broadcast Setup | `Tab`/`Shift+Tab`/`↑`/`↓` move · `Enter` activate · type to edit title (bracketed paste supported) · `Del` clear game tag · `PgUp`/`PgDn` scroll (narrow layouts) · `r` reload topics · `e` end existing live stream · `a` switch session |
+| Topic Picker | type to search · `Tab`/`Shift+Tab` switch tab · `↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` move · `Enter` select · `Backspace` on empty query clears game tag · `Esc` cancel |
+| RTMP Credentials | `c` copy key · `u` copy server · `f` copy combined URL · `g` copy encoder guidance · `v` reveal/mask key · `[`/`]` change quality · `PgUp`/`PgDn` scroll (narrow layouts) · `r` refresh status · `e` end stream · `a` switch session |
 | Settings | `l` toggle language · `t` toggle theme · `Esc` close |
 | Confirm dialogs | `Enter`/`y` confirm · `Esc` cancel |
 | Error/Help dialogs | `Enter`/`Esc` close (`?` also closes Help) |

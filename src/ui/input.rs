@@ -43,7 +43,19 @@ fn handle_topic_picker_key(app: &mut App, key: KeyEvent) {
     match key.code {
         KeyCode::Esc => app.close_overlay(),
         KeyCode::Enter => app.select_picker_item(),
-        KeyCode::Backspace => app.pop_picker_char(),
+        KeyCode::Backspace => {
+            let clear_game_tag = matches!(
+                &app.overlay,
+                Overlay::TopicPicker(state)
+                    if state.target == TopicTarget::GameTag && state.query.is_empty()
+            );
+            if clear_game_tag {
+                app.clear_game_tag();
+                app.close_overlay();
+            } else {
+                app.pop_picker_char();
+            }
+        }
         KeyCode::Tab => cycle_picker_tab(app, 1),
         KeyCode::BackTab => cycle_picker_tab(app, -1),
         KeyCode::Up => app.move_picker_selection(-1),
@@ -136,7 +148,11 @@ fn handle_session_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
         }
         KeyCode::Enter => app.select_highlighted_source().into_iter().collect(),
         KeyCode::Char('r') if !has_command_modifier(&key) => {
-            vec![app.task_command_check_sources()]
+            if app.is_rate_limited() {
+                Vec::new()
+            } else {
+                vec![app.task_command_check_sources()]
+            }
         }
         _ => Vec::new(),
     }
@@ -184,6 +200,18 @@ fn handle_title_key(app: &mut App, key: KeyEvent) -> bool {
 
 fn handle_setup_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     match key.code {
+        KeyCode::Backspace | KeyCode::Delete if app.setup_focus == 2 => {
+            app.clear_game_tag();
+            Vec::new()
+        }
+        KeyCode::PageUp => {
+            app.scroll_setup(-10);
+            Vec::new()
+        }
+        KeyCode::PageDown => {
+            app.scroll_setup(10);
+            Vec::new()
+        }
         KeyCode::Tab | KeyCode::Down => {
             app.setup_focus = (app.setup_focus + 1) % 7;
             Vec::new()
@@ -277,11 +305,22 @@ fn handle_credentials_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
             app.cycle_quality(1);
             Vec::new()
         }
+        KeyCode::PageUp => {
+            app.scroll_credentials(-10);
+            Vec::new()
+        }
+        KeyCode::PageDown => {
+            app.scroll_credentials(10);
+            Vec::new()
+        }
         _ => Vec::new(),
     }
 }
 
 pub fn handle_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
+    if app.is_creating() || app.is_ending() {
+        return Vec::new();
+    }
     if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
         app.request_quit();
         return Vec::new();
@@ -403,7 +442,7 @@ mod tests {
                 title: "Gaming".into(),
             }),
             applied: AppliedSettings {
-                title: FieldStatus::Unverified("Title was sent but not confirmed by TikTok".into()),
+                title: FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed),
                 topic: FieldStatus::Applied,
                 age_restricted: FieldStatus::Applied,
                 game_tag: FieldStatus::NotRequested,
@@ -596,5 +635,89 @@ mod tests {
             [AppCommand::CreateRoom { request, .. }] if request.title == "Live"
         ));
         assert!(app.busy);
+    }
+
+    #[test]
+    fn keys_are_ignored_while_create_or_end_pending() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 5;
+        app.active_session = Some(verified_session(
+            source("chrome:Default"),
+            crate::tiktok::models::LiveStatus::Offline,
+            None,
+        ));
+        app.form.title.set_value("Hello");
+        let first = handle_key(&mut app, key(KeyCode::Enter));
+        assert!(matches!(first.as_slice(), [AppCommand::CreateRoom { .. }]));
+        assert!(handle_key(&mut app, key(KeyCode::Enter)).is_empty());
+        assert!(handle_key(&mut app, key(KeyCode::Char('a'))).is_empty());
+        assert!(handle_key(&mut app, key(KeyCode::Char('q'))).is_empty());
+        assert_eq!(app.screen, crate::app::Screen::Setup);
+        assert!(app.active_session.is_some());
+        assert!(!app.quit);
+
+        let mut ending = credentials_app();
+        let _ = handle_key(&mut ending, key(KeyCode::Char('e')));
+        let end_cmd = handle_key(&mut ending, key(KeyCode::Enter));
+        assert!(matches!(end_cmd.as_slice(), [AppCommand::EndStream { .. }]));
+        assert!(handle_key(&mut ending, key(KeyCode::Char('q'))).is_empty());
+        assert!(handle_key(&mut ending, key(KeyCode::Char('a'))).is_empty());
+        assert_eq!(ending.screen, crate::app::Screen::Credentials);
+        assert!(!ending.quit);
+        assert!(ending.refresh_status().is_none());
+    }
+
+    #[test]
+    fn setup_delete_clears_selected_game_tag() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 2;
+        app.topics = Some(catalog());
+        app.form.game_tag = Some(crate::tiktok::models::GameTag {
+            id: 106,
+            full_name: "Mobile Legends: Bang Bang".into(),
+            short_name: "MLBB".into(),
+            hashtag_ids: vec![5],
+        });
+        let commands = handle_key(&mut app, key(KeyCode::Delete));
+        assert!(commands.is_empty());
+        assert!(app.form.game_tag.is_none());
+    }
+
+    #[test]
+    fn picker_backspace_empty_clears_game_tag() {
+        let mut app = App::new(Config::default());
+        app.topics = Some(catalog());
+        app.form.game_tag = Some(crate::tiktok::models::GameTag {
+            id: 106,
+            full_name: "Mobile Legends: Bang Bang".into(),
+            short_name: "MLBB".into(),
+            hashtag_ids: vec![5],
+        });
+        app.open_topic_picker(TopicTarget::GameTag);
+        let commands = handle_key(&mut app, key(KeyCode::Backspace));
+        assert!(commands.is_empty());
+        assert!(app.form.game_tag.is_none());
+        assert!(app.overlay.is_none());
+    }
+
+    #[test]
+    fn pgup_pgdn_scroll_setup_and_credentials() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 1;
+        let _ = handle_key(&mut app, key(KeyCode::PageDown));
+        assert_eq!(app.setup_scroll, 10);
+        let _ = handle_key(&mut app, key(KeyCode::PageUp));
+        assert_eq!(app.setup_scroll, 0);
+        let _ = handle_key(&mut app, key(KeyCode::PageUp));
+        assert_eq!(app.setup_scroll, 0);
+
+        let mut creds = credentials_app();
+        let _ = handle_key(&mut creds, key(KeyCode::PageDown));
+        assert_eq!(creds.credentials_scroll, 10);
+        let _ = handle_key(&mut creds, key(KeyCode::PageUp));
+        assert_eq!(creds.credentials_scroll, 0);
     }
 }

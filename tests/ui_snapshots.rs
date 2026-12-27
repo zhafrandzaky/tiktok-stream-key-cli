@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::path::PathBuf as StdPathBuf;
+use tiktok_stream_key_cli::app::TitleError;
 use tiktok_stream_key_cli::app::{App, LiveRoom, Overlay, Screen, SourceEntry, TopicTarget};
 use tiktok_stream_key_cli::config::{Config, Language, Theme};
 use tiktok_stream_key_cli::session::cookies::SessionCookies;
@@ -8,6 +9,7 @@ use tiktok_stream_key_cli::session::discover::{BrowserKind, SessionSource};
 use tiktok_stream_key_cli::session::{SourceStatus, VerifiedSession};
 use tiktok_stream_key_cli::tiktok::models::{
     AppliedSettings, FieldStatus, GameTag, LiveStatus, RoomResult, Topic, TopicCatalog,
+    UnverifiedReason,
 };
 use tiktok_stream_key_cli::tiktok::parse::RtmpCredentials;
 use tiktok_stream_key_cli::ui::render_to_string;
@@ -232,7 +234,7 @@ fn fake_room() -> RoomResult {
             title: "Gaming".into(),
         }),
         applied: AppliedSettings {
-            title: FieldStatus::Unverified("Title was sent but not confirmed by TikTok".into()),
+            title: FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed),
             topic: FieldStatus::Applied,
             age_restricted: FieldStatus::Applied,
             game_tag: FieldStatus::NotRequested,
@@ -332,14 +334,31 @@ fn credentials_warnings_80x24_id() {
     });
     if let Some(room) = app.room.as_mut() {
         room.result.applied.age_restricted =
-            FieldStatus::Unverified("Age restriction may not persist".into());
+            FieldStatus::Unverified(UnverifiedReason::AgeMayNotPersist);
         room.result.applied.game_tag =
-            FieldStatus::Unverified("Game tag persistence is unconfirmed".into());
+            FieldStatus::Unverified(UnverifiedReason::GameTagUnconfirmed);
     }
     let out = render_to_string(&app, 80, 24);
     assert!(out.contains("⚠"));
     assert!(out.contains("Kredensial RTMP"));
+    assert!(!out.contains("Title was sent but not confirmed by TikTok"));
+    assert!(!out.contains("Age restriction may not persist"));
+    assert!(!out.contains("Game tag persistence is unconfirmed"));
     assert_snapshot("credentials_warnings_80x24_id", &out);
+}
+
+#[test]
+fn setup_id_validation_error_is_localized() {
+    let mut app = setup_app(Config {
+        language: Language::Id,
+        ..Config::default()
+    });
+    app.form.title.set_value("x".repeat(101));
+    let _ = app.validate_and_submit();
+    assert_eq!(app.form_error, Some(TitleError::TooLong(101)));
+    let out = render_to_string(&app, 120, 40);
+    assert!(out.contains("Judul maksimal 100 karakter"));
+    assert!(!out.contains("Title is too long"));
 }
 
 #[test]
@@ -392,6 +411,51 @@ fn error_modal_en() {
     assert!(out.contains("Something went wrong"));
     assert!(out.contains("Session expired. Test only."));
     assert_snapshot("error_modal_en", &out);
+}
+
+#[test]
+fn wide_layout_engages_at_100_columns() {
+    let setup = setup_app(Config::default());
+    let out = render_to_string(&setup, 100, 30);
+    assert!(
+        out.lines()
+            .any(|line| line.contains("Broadcast Setup") && line.contains("Session & Guidance")),
+        "setup should use two columns at 100 cols:\n{out}"
+    );
+    let credentials = credentials_app(Config::default());
+    let out = render_to_string(&credentials, 100, 30);
+    assert!(
+        out.lines().any(|line| {
+            line.contains("RTMP Credentials") && line.contains("Live Status & Applied Settings")
+        }),
+        "credentials should use two columns at 100 cols:\n{out}"
+    );
+}
+
+#[test]
+fn credentials_80x24_scroll_reaches_encoder_guidance() {
+    let mut app = credentials_app(Config::default());
+    let top = render_to_string(&app, 80, 24);
+    assert!(!top.contains("keyframe 1s"));
+    app.credentials_scroll = 100;
+    let bottom = render_to_string(&app, 80, 24);
+    assert!(bottom.contains("Encoder guidance"));
+    assert!(bottom.contains("Quality:"));
+    assert!(bottom.contains("keyframe 1s"));
+    assert!(bottom.contains("PgUp/PgDn Scroll"));
+    assert_snapshot("credentials_80x24_scrolled_en", &bottom);
+}
+
+#[test]
+fn setup_80x24_scroll_reaches_side_guidance() {
+    let mut app = setup_app(Config::default());
+    let top = render_to_string(&app, 80, 24);
+    app.setup_scroll = 100;
+    let bottom = render_to_string(&app, 80, 24);
+    assert_ne!(top, bottom);
+    assert!(bottom.contains("Session & Guidance"));
+    assert!(bottom.contains("Vertical 9:16 output"));
+    assert_snapshot("setup_80x24_scrolled_en", &bottom);
 }
 
 #[test]

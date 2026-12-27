@@ -114,6 +114,9 @@ fn run_tui() -> Result<(), Box<dyn std::error::Error>> {
 
             if app.screen == Screen::Credentials
                 && app.overlay.is_none()
+                && !app.is_creating()
+                && !app.is_ending()
+                && !app.is_rate_limited()
                 && app.live_status().is_some_and(|status| status.is_live())
             {
                 let now = Instant::now();

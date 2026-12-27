@@ -12,13 +12,13 @@
  │    [ Buat Siaran ]                                                         │
  │    [ Ganti Sesi ]                                                          │
  │                                                                            │
+ │ ── Sesi & Panduan ──                                                       │
+ │ Sumber: Chrome — Default                                                   │
+ │ @truegod4k                                                                 │
  │                                                                            │
- │                                                                            │
- │                                                                            │
- │                                                                            │
- │                                                                            │
- │                                                                            │
- │                                                                            │
+ │ Atur judul, topik, usia, dan orientasi. TikTok hanya mengonfirmasi topik   │
+ │ di respons; judul, usia, dan game tag menampilkan peringatan bila belum    │
+ │ terkonfirmasi.                                                             │
  │                                                                            │
  ╰────────────────────────────────────────────────────────────────────────────╯
- Tab Pindah · Enter · r Topik · e Akhiri · a Sesi · ? Bantuan · q Keluar
+ Tab Pindah · Enter · PgUp/PgDn Gulir · ? Bantuan · q Keluar

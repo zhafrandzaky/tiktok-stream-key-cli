@@ -200,6 +200,42 @@ async fn invalid_json_and_missing_push_url_are_invalid_response() {
 }
 
 #[tokio::test]
+async fn finish_abnormal_requires_numeric_status_code() {
+    for body in ["{}", r#"{"status_code":"0"}"#] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/webcast/room/finish_abnormal/"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+        let client = TikTokClient::with_base(base_for(&server));
+        let result = client.finish_abnormal("sessionid=abc", "7724").await;
+        assert!(
+            matches!(result, Err(ApiError::InvalidResponse(_))),
+            "body {body} must not count as confirmed end"
+        );
+    }
+}
+
+#[tokio::test]
+async fn create_info_requires_numeric_status_code() {
+    for body in ["{}", r#"{"status_code":"0","data":{"live_status":4}}"#] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/webcast/room/create_info/"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+        let client = TikTokClient::with_base(base_for(&server));
+        let result = client.create_info("sessionid=abc").await;
+        assert!(
+            matches!(result, Err(ApiError::InvalidResponse(_))),
+            "body {body} must not count as valid status response"
+        );
+    }
+}
+
+#[tokio::test]
 async fn timeout_maps_to_timeout_without_retry() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

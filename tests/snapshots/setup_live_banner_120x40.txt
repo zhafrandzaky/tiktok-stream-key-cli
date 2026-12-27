@@ -1,18 +1,18 @@
  ● TikTok Live Studio CLI  ·  Broadcast Setup  ·  Chrome — Default                                            EN · DARK
  ╭ Broadcast Setup ─────────────────────────────────────────────╮ ╭ Session & Guidance ───────────────────────────────╮
  │                                                              │ │                                                   │
- │ Source: Chrome — Default · @truegod4k                        │ │ Source: Chrome — Default                          │
- │ Existing live room detected (room 7724)                      │ │ @truegod4k                                        │
- │ Enter views the current room · e ends the current stream     │ │ ● LIVE                                            │
- │ ▸ Title  24/100                                              │ │                                                   │
- │    Ngobrol santai malam ini▌                                 │ │ Configure title, topic, age, and orientation.     │
- │   Topic: Gaming (5)                                          │ │ TikTok only confirms topic in its response;       │
- │   Game tag (optional): None                                  │ │ title, age, and game tag show warnings when       │
- │   Age restriction:  [Off]    [18+]                           │ │ unconfirmed.                                      │
- │   Sent as age_restricted=4; TikTok may not persist it.       │ │                                                   │
- │   Orientation:  [Portrait]    [Landscape]                    │ │ Vertical 9:16 output — recommended for mobile     │
- │    [ View Current Room ]                                     │ │ LIVE.                                             │
- │    [ Switch Session ]                                        │ │                                                   │
+ │ Existing live room detected (room 7724)                      │ │ Source: Chrome — Default                          │
+ │ Enter views the current room · e ends the current stream     │ │ @truegod4k                                        │
+ │ ▸ Title  24/100                                              │ │ ● LIVE                                            │
+ │    Ngobrol santai malam ini▌                                 │ │                                                   │
+ │   Topic: Gaming (5)                                          │ │ Configure title, topic, age, and orientation.     │
+ │   Game tag (optional): None                                  │ │ TikTok only confirms topic in its response;       │
+ │   Age restriction:  [Off]    [18+]                           │ │ title, age, and game tag show warnings when       │
+ │   Sent as age_restricted=4; TikTok may not persist it.       │ │ unconfirmed.                                      │
+ │   Orientation:  [Portrait]    [Landscape]                    │ │                                                   │
+ │    [ View Current Room ]                                     │ │ Vertical 9:16 output — recommended for mobile     │
+ │    [ Switch Session ]                                        │ │ LIVE.                                             │
+ │                                                              │ │                                                   │
  │                                                              │ │                                                   │
  │                                                              │ │                                                   │
  │                                                              │ │                                                   │

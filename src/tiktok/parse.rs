@@ -1,6 +1,6 @@
 use crate::tiktok::models::{
     AppliedSettings, CreateRoomRequest, FieldStatus, GameTag, LiveStatus, RoomInfo, RoomResult,
-    Topic, TopicCatalog,
+    Topic, TopicCatalog, UnverifiedReason,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -253,13 +253,15 @@ fn api_message(root: &Value) -> String {
 fn parse_status_body(body: &str) -> Result<(Value, Map<String, Value>), ParseError> {
     let root: Value = serde_json::from_str(body).map_err(|_| ParseError::InvalidJson)?;
     let root_obj = root.as_object().ok_or(ParseError::InvalidJson)?;
-    if let Some(code) = root_obj.get("status_code").and_then(Value::as_i64) {
-        if code != 0 {
-            return Err(ParseError::UnexpectedStatus {
-                code,
-                message: api_message(&root),
-            });
-        }
+    let code = root_obj
+        .get("status_code")
+        .and_then(Value::as_i64)
+        .ok_or(ParseError::MissingField("status_code"))?;
+    if code != 0 {
+        return Err(ParseError::UnexpectedStatus {
+            code,
+            message: api_message(&root),
+        });
     }
     let data = root_obj
         .get("data")
@@ -267,6 +269,22 @@ fn parse_status_body(body: &str) -> Result<(Value, Map<String, Value>), ParseErr
         .ok_or(ParseError::MissingField("data"))?
         .clone();
     Ok((root, data))
+}
+
+pub fn parse_status_only(body: &str) -> Result<(), ParseError> {
+    let root: Value = serde_json::from_str(body).map_err(|_| ParseError::InvalidJson)?;
+    let root_obj = root.as_object().ok_or(ParseError::InvalidJson)?;
+    let code = root_obj
+        .get("status_code")
+        .and_then(Value::as_i64)
+        .ok_or(ParseError::MissingField("status_code"))?;
+    if code != 0 {
+        return Err(ParseError::UnexpectedStatus {
+            code,
+            message: api_message(&root),
+        });
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -411,7 +429,7 @@ pub fn parse_room_create_response(
 
     let title_status = match data.get("title").and_then(Value::as_str) {
         Some(title) if !title.is_empty() && title == request.title => FieldStatus::Applied,
-        _ => FieldStatus::Unverified("Title was sent but not confirmed by TikTok".into()),
+        _ => FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed),
     };
     let topic_status = match request.hashtag_id {
         None => FieldStatus::NotRequested,
@@ -419,7 +437,7 @@ pub fn parse_room_create_response(
             if hashtag.as_ref().is_some_and(|topic| topic.id == id) {
                 FieldStatus::Applied
             } else {
-                FieldStatus::Unverified("Topic was not confirmed by TikTok".into())
+                FieldStatus::Unverified(UnverifiedReason::TopicNotConfirmed)
             }
         }
     };
@@ -432,7 +450,7 @@ pub fn parse_room_create_response(
     let age_status = if response_age == Some(expected_age) {
         FieldStatus::Applied
     } else {
-        FieldStatus::Unverified("Age restriction may not persist".into())
+        FieldStatus::Unverified(UnverifiedReason::AgeMayNotPersist)
     };
     let game_tag_status = match request.game_tag_id {
         None => FieldStatus::NotRequested,
@@ -448,7 +466,7 @@ pub fn parse_room_create_response(
             if confirmed {
                 FieldStatus::Applied
             } else {
-                FieldStatus::Unverified("Game tag persistence is unconfirmed".into())
+                FieldStatus::Unverified(UnverifiedReason::GameTagUnconfirmed)
             }
         }
     };
@@ -568,6 +586,10 @@ mod tests {
             parse_create_info(r#"{"status_code":2000,"data":{"message":"User doesn't login"}}"#),
             Err(ParseError::UnexpectedStatus { code: 2000, .. })
         ));
+        assert!(matches!(
+            parse_create_info(r#"{"data":{"live_status":4}}"#),
+            Err(ParseError::MissingField("status_code"))
+        ));
     }
 
     #[test]
@@ -634,7 +656,10 @@ mod tests {
         );
         assert_eq!(result.candidate_resolutions, vec!["SD1", "HD1"]);
         assert_eq!(result.applied.topic, FieldStatus::Applied);
-        assert!(matches!(result.applied.title, FieldStatus::Unverified(_)));
+        assert_eq!(
+            result.applied.title,
+            FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed)
+        );
         assert_eq!(result.applied.age_restricted, FieldStatus::Applied);
         assert_eq!(result.applied.game_tag, FieldStatus::NotRequested);
     }
@@ -658,16 +683,22 @@ mod tests {
         req.hashtag_id = Some(7);
         req.game_tag_id = Some(106);
         let result = parse_room_create_response(&room_body("", 0, "[]"), &req).unwrap();
-        assert!(matches!(result.applied.title, FieldStatus::Unverified(_)));
-        assert!(matches!(result.applied.topic, FieldStatus::Unverified(_)));
-        assert!(matches!(
+        assert_eq!(
+            result.applied.title,
+            FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed)
+        );
+        assert_eq!(
+            result.applied.topic,
+            FieldStatus::Unverified(UnverifiedReason::TopicNotConfirmed)
+        );
+        assert_eq!(
             result.applied.age_restricted,
-            FieldStatus::Unverified(_)
-        ));
-        assert!(matches!(
+            FieldStatus::Unverified(UnverifiedReason::AgeMayNotPersist)
+        );
+        assert_eq!(
             result.applied.game_tag,
-            FieldStatus::Unverified(_)
-        ));
+            FieldStatus::Unverified(UnverifiedReason::GameTagUnconfirmed)
+        );
     }
 
     #[test]

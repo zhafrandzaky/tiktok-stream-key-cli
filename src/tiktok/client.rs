@@ -2,7 +2,8 @@ use crate::tiktok::models::{
     create_room_form, CreateRoomRequest, RoomInfo, RoomResult, TopicCatalog,
 };
 use crate::tiktok::parse::{
-    parse_create_info, parse_room_create_response, parse_topic_catalog, ParseError,
+    parse_create_info, parse_room_create_response, parse_status_only, parse_topic_catalog,
+    ParseError,
 };
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
@@ -196,16 +197,6 @@ impl TikTokClient {
         let body = self
             .post_form(cookie_header, "finish_abnormal", &form)
             .await?;
-        let value: Value = serde_json::from_str(&body)
-            .map_err(|_| ApiError::InvalidResponse("invalid JSON".into()))?;
-        let code = value
-            .get("status_code")
-            .and_then(Value::as_i64)
-            .unwrap_or(0);
-        if code != 0 {
-            let message = message_from_value(&value).unwrap_or_default();
-            return Err(map_status_code(code, message));
-        }
-        Ok(())
+        parse_status_only(&body).map_err(map_parse_error)
     }
 }

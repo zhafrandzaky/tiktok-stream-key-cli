@@ -126,10 +126,18 @@ pub struct CreateRoomRequest {
     pub age_restricted_18: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnverifiedReason {
+    TitleNotConfirmed,
+    TopicNotConfirmed,
+    AgeMayNotPersist,
+    GameTagUnconfirmed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldStatus {
     Applied,
-    Unverified(String),
+    Unverified(UnverifiedReason),
     NotRequested,
 }
 

@@ -11,7 +11,7 @@ use crate::tiktok::models::{
     CreateRoomRequest, GameTag, LiveStatus, RoomResult, Topic, TopicCatalog, TopicSearchItem,
     TopicTab,
 };
-use thiserror::Error;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -65,11 +65,9 @@ pub struct Toast {
     pub message: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TitleError {
-    #[error("Title is required")]
     Empty,
-    #[error("Title is too long: {0} characters")]
     TooLong(usize),
 }
 
@@ -136,6 +134,8 @@ pub struct App {
     pub selected_quality: usize,
     pub reveal_key: bool,
     pub setup_focus: usize,
+    pub credentials_scroll: usize,
+    pub setup_scroll: usize,
     pub toast: Option<Toast>,
     pub busy: bool,
     pub quit: bool,
@@ -149,6 +149,7 @@ pub struct App {
     pending_end: Option<u64>,
     was_live_before_create: bool,
     last_verified_source: Option<String>,
+    rate_limited_until: Option<Instant>,
 }
 
 impl App {
@@ -167,6 +168,8 @@ impl App {
             selected_quality: 0,
             reveal_key: false,
             setup_focus: 0,
+            credentials_scroll: 0,
+            setup_scroll: 0,
             toast: None,
             busy: false,
             quit: false,
@@ -180,7 +183,57 @@ impl App {
             pending_end: None,
             was_live_before_create: false,
             last_verified_source: None,
+            rate_limited_until: None,
         }
+    }
+
+    pub fn is_creating(&self) -> bool {
+        self.pending_create.is_some()
+    }
+
+    pub fn is_ending(&self) -> bool {
+        self.pending_end.is_some()
+    }
+
+    pub fn is_rate_limited(&self) -> bool {
+        self.is_rate_limited_at(Instant::now())
+    }
+
+    pub(crate) fn is_rate_limited_at(&self, now: Instant) -> bool {
+        self.rate_limited_until.is_some_and(|until| now < until)
+    }
+
+    pub(crate) fn record_rate_limit_at(&mut self, retry_after: Option<u64>, now: Instant) -> u64 {
+        let seconds = retry_after.filter(|seconds| *seconds > 0).unwrap_or(60);
+        self.rate_limited_until = Some(now + Duration::from_secs(seconds));
+        seconds
+    }
+
+    fn register_rate_limit_error(&mut self, error: &ApiError) -> bool {
+        if let ApiError::RateLimited { retry_after, .. } = error {
+            self.record_rate_limit_at(*retry_after, Instant::now());
+            true
+        } else {
+            false
+        }
+    }
+
+    fn warn_rate_limited(&mut self) {
+        if self.is_rate_limited() {
+            let message = tr(self.config.language, "errors.rate_limited").to_string();
+            self.set_toast(ToastKind::Warning, message);
+        }
+    }
+
+    fn action_blocked(&mut self) -> bool {
+        if self.is_creating() || self.is_ending() {
+            return true;
+        }
+        if self.is_rate_limited() {
+            self.warn_rate_limited();
+            return true;
+        }
+        false
     }
 
     fn next_task_id(&mut self) -> u64 {
@@ -199,6 +252,9 @@ impl App {
     }
 
     pub fn select_highlighted_source(&mut self) -> Option<AppCommand> {
+        if self.action_blocked() {
+            return None;
+        }
         let entry = self.sources.get(self.selected_source)?;
         let source = entry.source.clone();
         self.active_session = None;
@@ -281,6 +337,8 @@ impl App {
                         self.overlay = Overlay::None;
                         self.form_error = None;
                         self.setup_focus = 0;
+                        self.setup_scroll = 0;
+                        self.credentials_scroll = 0;
                         self.pending_verify_source = None;
                         let topics_task = self.next_task_id();
                         self.pending_topics = Some(topics_task);
@@ -293,6 +351,9 @@ impl App {
                         ]
                     }
                     Err(error) => {
+                        if let VerifyError::Api(api_error) = &error {
+                            self.register_rate_limit_error(api_error);
+                        }
                         let status = match &error {
                             VerifyError::Api(ApiError::SessionExpired { .. }) => {
                                 SourceStatus::Expired
@@ -335,6 +396,7 @@ impl App {
                 match result {
                     Ok(catalog) => self.topics = Some(catalog),
                     Err(error) => {
+                        self.register_rate_limit_error(&error);
                         self.overlay = Overlay::Error(api_error_message(lang, &error));
                     }
                 }
@@ -379,8 +441,12 @@ impl App {
                         self.overlay = Overlay::None;
                         self.form_error = None;
                         self.reveal_key = false;
+                        self.credentials_scroll = 0;
+                        self.setup_scroll = 0;
+                        self.pending_status = None;
                     }
                     Err(error) => {
+                        self.register_rate_limit_error(&error);
                         self.overlay = Overlay::Error(api_error_message(lang, &error));
                     }
                 }
@@ -416,6 +482,7 @@ impl App {
                         }
                     }
                     Err(error) => {
+                        self.register_rate_limit_error(&error);
                         self.toast = Some(Toast {
                             kind: ToastKind::Error,
                             message: api_error_message(lang, &error),
@@ -429,6 +496,7 @@ impl App {
                     return Vec::new();
                 }
                 self.pending_end = None;
+                self.pending_status = None;
                 self.busy = false;
                 match result {
                     Ok(()) => {
@@ -456,6 +524,7 @@ impl App {
                         });
                     }
                     Err(error) => {
+                        self.register_rate_limit_error(&error);
                         self.overlay = Overlay::Error(api_error_message(lang, &error));
                     }
                 }
@@ -483,6 +552,9 @@ impl App {
     }
 
     pub fn validate_and_submit(&mut self) -> Option<AppCommand> {
+        if self.action_blocked() {
+            return None;
+        }
         let (cookie, session_live) = {
             let session = self.active_session.as_ref()?;
             (session.cookies.header.clone(), session.live_status)
@@ -513,6 +585,9 @@ impl App {
     }
 
     pub fn view_current_room(&mut self) -> Option<AppCommand> {
+        if self.action_blocked() {
+            return None;
+        }
         let cookie = self.active_session.as_ref()?.cookies.header.clone();
         let title = self
             .form
@@ -532,6 +607,9 @@ impl App {
     }
 
     pub fn refresh_status(&mut self) -> Option<AppCommand> {
+        if self.action_blocked() {
+            return None;
+        }
         let cookie = self.active_session.as_ref()?.cookies.header.clone();
         let task_id = self.next_task_id();
         self.pending_status = Some(task_id);
@@ -539,6 +617,9 @@ impl App {
     }
 
     pub fn reload_topics(&mut self) -> Option<AppCommand> {
+        if self.action_blocked() {
+            return None;
+        }
         let cookie = self.active_session.as_ref()?.cookies.header.clone();
         let task_id = self.next_task_id();
         self.pending_topics = Some(task_id);
@@ -547,6 +628,9 @@ impl App {
     }
 
     pub fn request_end_current(&mut self) {
+        if self.action_blocked() {
+            return;
+        }
         if let Some(room) = self.room.as_ref() {
             self.overlay = Overlay::ConfirmEnd {
                 room_id: room.result.room_id.clone(),
@@ -555,6 +639,9 @@ impl App {
     }
 
     pub fn request_end_existing(&mut self) {
+        if self.action_blocked() {
+            return;
+        }
         if let Some(session) = self.active_session.as_ref() {
             if let Some(room_id) = session.last_room_id.clone() {
                 self.overlay = Overlay::ConfirmEnd { room_id };
@@ -563,12 +650,20 @@ impl App {
     }
 
     pub fn confirm_end(&mut self) -> Option<AppCommand> {
+        if self.is_creating() || self.is_ending() {
+            return None;
+        }
+        if self.is_rate_limited() {
+            self.warn_rate_limited();
+            return None;
+        }
         let Overlay::ConfirmEnd { room_id } = self.overlay.clone() else {
             return None;
         };
         let cookie = self.active_session.as_ref()?.cookies.header.clone();
         let task_id = self.next_task_id();
         self.pending_end = Some(task_id);
+        self.pending_status = None;
         self.overlay = Overlay::None;
         self.busy = true;
         Some(AppCommand::EndStream {
@@ -696,7 +791,23 @@ impl App {
         self.overlay = Overlay::None;
     }
 
+    pub fn clear_game_tag(&mut self) {
+        self.form.game_tag = None;
+    }
+
+    pub fn scroll_setup(&mut self, delta: i32) {
+        self.setup_scroll = (self.setup_scroll as i32 + delta).clamp(0, 10_000) as usize;
+    }
+
+    pub fn scroll_credentials(&mut self, delta: i32) {
+        self.credentials_scroll =
+            (self.credentials_scroll as i32 + delta).clamp(0, 10_000) as usize;
+    }
+
     pub fn back_to_session(&mut self) {
+        if self.is_creating() || self.is_ending() {
+            return;
+        }
         self.active_session = None;
         self.topics = None;
         self.room = None;
@@ -707,6 +818,8 @@ impl App {
         self.pending_status = None;
         self.pending_end = None;
         self.pending_topics = None;
+        self.setup_scroll = 0;
+        self.credentials_scroll = 0;
     }
 
     pub fn selected_quality_options(&self) -> Vec<QualityOption> {
@@ -769,6 +882,9 @@ impl App {
     }
 
     pub fn request_quit(&mut self) {
+        if self.is_creating() || self.is_ending() {
+            return;
+        }
         if self.live_status().is_some_and(|status| status.is_live()) {
             self.overlay = Overlay::ConfirmQuit;
         } else {
@@ -794,9 +910,21 @@ impl App {
 fn api_error_message(lang: Language, error: &ApiError) -> String {
     match error {
         ApiError::SessionExpired { .. } => tr(lang, "errors.session_expired").to_string(),
-        ApiError::RateLimited { message, .. } => {
-            format!("{} {}", tr(lang, "errors.rate_limited"), message)
+        ApiError::RateLimited {
+            retry_after: Some(seconds),
+            message,
+        } => {
+            let seconds = seconds.to_string();
+            format!(
+                "{} {}",
+                trf(lang, "errors.rate_limited_wait", &[("seconds", &seconds)]),
+                message
+            )
         }
+        ApiError::RateLimited {
+            retry_after: None,
+            message,
+        } => format!("{} {}", tr(lang, "errors.rate_limited"), message),
         ApiError::Timeout => tr(lang, "errors.timeout").to_string(),
         ApiError::Network(_) => tr(lang, "errors.network").to_string(),
         ApiError::InvalidResponse(_) => tr(lang, "errors.invalid_response").to_string(),
@@ -830,6 +958,7 @@ mod tests {
     use crate::tiktok::models::*;
     use crate::tiktok::parse::RtmpCredentials;
     use std::path::PathBuf;
+    use std::time::{Duration, Instant};
 
     fn source(id: &str) -> SessionSource {
         SessionSource {
@@ -875,7 +1004,7 @@ mod tests {
             ],
             hashtag: Some(topic(43, "News & Event")),
             applied: AppliedSettings {
-                title: FieldStatus::Unverified("Title was sent but not confirmed by TikTok".into()),
+                title: FieldStatus::Unverified(UnverifiedReason::TitleNotConfirmed),
                 topic: FieldStatus::Applied,
                 age_restricted: FieldStatus::Applied,
                 game_tag: FieldStatus::NotRequested,
@@ -1341,5 +1470,156 @@ mod tests {
         };
         assert_eq!(selected, 0);
         let _ = Orientation::Portrait;
+    }
+
+    #[test]
+    fn double_submit_and_navigation_are_blocked_while_create_pending() {
+        let mut app = App::new(Config::default());
+        app.screen = Screen::Setup;
+        app.sources = vec![SourceEntry {
+            source: source("firefox:a"),
+            status: SourceStatus::Verified {
+                live_status: LiveStatus::Offline,
+                last_room_id: None,
+            },
+        }];
+        app.active_session = Some(session(
+            "firefox:a",
+            "sessionid=abc",
+            LiveStatus::Offline,
+            None,
+        ));
+        app.form.title.set_value("Hello");
+        let first = app.validate_and_submit().unwrap();
+        assert!(matches!(first, AppCommand::CreateRoom { .. }));
+        assert!(app.is_creating());
+        assert!(app.validate_and_submit().is_none());
+        assert!(app.view_current_room().is_none());
+        assert!(app.select_highlighted_source().is_none());
+        app.back_to_session();
+        assert_eq!(app.screen, Screen::Setup);
+        assert!(app.active_session.is_some());
+        app.request_quit();
+        assert!(!app.quit);
+        assert!(app.overlay.is_none());
+    }
+
+    #[test]
+    fn stale_status_refresh_after_confirmed_end_does_not_revert_live_status() {
+        let mut app = App::new(Config::default());
+        app.sources = vec![SourceEntry {
+            source: source("firefox:a"),
+            status: SourceStatus::Verified {
+                live_status: LiveStatus::Live,
+                last_room_id: Some("7724".into()),
+            },
+        }];
+        app.active_session = Some(session(
+            "firefox:a",
+            "sessionid=abc",
+            LiveStatus::Live,
+            Some("7724"),
+        ));
+        app.room = Some(LiveRoom {
+            result: room_result(),
+            existing: false,
+            live_status: LiveStatus::Live,
+        });
+        let refresh = app.refresh_status().unwrap();
+        let refresh_id = task_id(&refresh);
+        app.request_end_current();
+        let end = app.confirm_end().unwrap();
+        let end_id = task_id(&end);
+        assert!(app.refresh_status().is_none());
+        app.handle_event(AppEvent::StreamEnded {
+            task_id: end_id,
+            result: Ok(()),
+        });
+        app.handle_event(AppEvent::StatusRefreshed {
+            task_id: refresh_id,
+            result: Ok(RoomInfo {
+                live_status: LiveStatus::Live,
+                last_room_id: Some("7724".into()),
+            }),
+        });
+        assert_eq!(app.room.as_ref().unwrap().live_status, LiveStatus::Offline);
+        assert_eq!(
+            app.active_session.as_ref().unwrap().live_status,
+            LiveStatus::Offline
+        );
+        assert_eq!(
+            app.sources[0].status,
+            SourceStatus::Verified {
+                live_status: LiveStatus::Offline,
+                last_room_id: Some("7724".into())
+            }
+        );
+    }
+
+    #[test]
+    fn game_tag_can_be_cleared() {
+        let mut app = App::new(Config::default());
+        app.form.game_tag = Some(GameTag {
+            id: 106,
+            full_name: "Mobile Legends: Bang Bang".into(),
+            short_name: "MLBB".into(),
+            hashtag_ids: vec![5],
+        });
+        app.clear_game_tag();
+        assert!(app.form.game_tag.is_none());
+    }
+
+    #[test]
+    fn rate_limit_message_includes_retry_after_and_blocks_requests() {
+        let mut app = App::new(Config::default());
+        app.active_session = Some(session(
+            "firefox:a",
+            "sessionid=abc",
+            LiveStatus::Offline,
+            None,
+        ));
+        app.form.title.set_value("Hello");
+        let cmd = app.reload_topics().unwrap();
+        let tid = task_id(&cmd);
+        app.handle_event(AppEvent::TopicsLoaded {
+            task_id: tid,
+            result: Err(ApiError::RateLimited {
+                retry_after: Some(60),
+                message: "slow down".into(),
+            }),
+        });
+        assert!(app.is_rate_limited());
+        let message = match &app.overlay {
+            Overlay::Error(message) => message.clone(),
+            _ => panic!("expected error overlay"),
+        };
+        assert!(message.contains("60"), "message was: {message}");
+        assert!(message.contains("slow down"), "message was: {message}");
+        assert!(app.validate_and_submit().is_none());
+        assert!(app.reload_topics().is_none());
+        app.room = Some(LiveRoom {
+            result: room_result(),
+            existing: false,
+            live_status: LiveStatus::Live,
+        });
+        assert!(app.refresh_status().is_none());
+        app.close_overlay();
+        app.request_end_current();
+        assert!(app.overlay.is_none());
+        app.overlay = Overlay::ConfirmEnd {
+            room_id: "7724".into(),
+        };
+        assert!(app.confirm_end().is_none());
+        assert!(matches!(app.overlay, Overlay::ConfirmEnd { .. }));
+    }
+
+    #[test]
+    fn rate_limit_cooldown_expires_at_retry_after_boundary() {
+        let mut app = App::new(Config::default());
+        let now = Instant::now();
+        app.record_rate_limit_at(Some(30), now);
+        assert!(app.is_rate_limited_at(now));
+        assert!(app.is_rate_limited_at(now + Duration::from_secs(29)));
+        assert!(!app.is_rate_limited_at(now + Duration::from_secs(30)));
     }
 }
