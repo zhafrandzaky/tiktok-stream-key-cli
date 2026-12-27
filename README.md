@@ -4,7 +4,7 @@ A standalone full-screen terminal UI (TUI) written in Rust for obtaining TikTok 
 
 It imports a logged-in TikTok session directly from an installed desktop browser profile (Firefox, Chrome, or Chromium), lets you configure the broadcast (title, topic, game tag, age restriction, orientation), creates the LIVE room through TikTok's Webcast API, and presents copyable credentials plus generic encoder guidance.
 
-![Rust](https://img.shields.io/badge/Rust-2021-orange) ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![CI](https://github.com/zhafrandzaky/tiktok-stream-key-cli/actions/workflows/ci.yml/badge.svg) ![Rust](https://img.shields.io/badge/Rust-2021-orange) ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ## Features
 
@@ -108,6 +108,14 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+GitHub Actions CI (`.github/workflows/ci.yml`) runs the same three commands on `ubuntu-latest` for every push and pull request to `main`. CI uses mocks and snapshots only — live TikTok room smoke tests are manual and are not run in CI.
+
+The `main` branch is protected by the active ruleset **`main-protection`**:
+- Changes land through a pull request (0 required approvals for solo maintenance).
+- The `test` status check from CI must pass before merging.
+- Force pushes and branch deletion are blocked.
+- Repository administrators have an emergency bypass.
+
 Test coverage includes:
 
 - RTMP push URL parsing, room response/topic catalog parsing, applied-settings honesty rules, quality guidance, config/text input, i18n key parity, session discovery/cookie redaction/status mapping, app state machine transitions, clipboard OSC 52 fallback.
@@ -147,7 +155,7 @@ Never share your TikTok cookies, session data, storage-state files, stream keys,
 
 ## Contributing, Security & Conduct
 
-- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contributions are welcome — open a branch + pull request against `main` and wait for CI green; see [CONTRIBUTING.md](CONTRIBUTING.md).
 - Report security issues privately via [SECURITY.md](SECURITY.md); do not open public issues for leaked credentials or vulnerabilities.
 - Community expectations are described in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
