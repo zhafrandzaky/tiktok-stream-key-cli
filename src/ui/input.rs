@@ -1,11 +1,8 @@
-use crate::app::{App, Overlay, Screen};
-use crate::events::AppCommand;
+use crate::app::{App, Overlay, Screen, TopicTarget};
+use crate::config::{Language, Theme};
+use crate::events::{AppCommand, CopyTarget};
 use crate::tiktok::models::TopicTab;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-
-fn is_text_input_focused(app: &App) -> bool {
-    app.screen == Screen::Setup && app.setup_focus == 0
-}
 
 fn has_command_modifier(key: &KeyEvent) -> bool {
     key.modifiers
@@ -42,33 +39,87 @@ fn cycle_picker_tab(app: &mut App, delta: i32) {
     app.set_picker_tab(next);
 }
 
+fn handle_topic_picker_key(app: &mut App, key: KeyEvent) {
+    match key.code {
+        KeyCode::Esc => app.close_overlay(),
+        KeyCode::Enter => app.select_picker_item(),
+        KeyCode::Backspace => app.pop_picker_char(),
+        KeyCode::Tab => cycle_picker_tab(app, 1),
+        KeyCode::BackTab => cycle_picker_tab(app, -1),
+        KeyCode::Up => app.move_picker_selection(-1),
+        KeyCode::Down => app.move_picker_selection(1),
+        KeyCode::PageUp => app.move_picker_selection(-10),
+        KeyCode::PageDown => app.move_picker_selection(10),
+        KeyCode::Home => app.move_picker_selection(-1_000_000),
+        KeyCode::End => app.move_picker_selection(1_000_000),
+        KeyCode::Char(ch) if !has_command_modifier(&key) => app.push_picker_char(ch),
+        _ => {}
+    }
+}
+
 fn handle_overlay_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     if matches!(app.overlay, Overlay::TopicPicker(_)) {
+        handle_topic_picker_key(app, key);
+        return Vec::new();
+    }
+    if matches!(app.overlay, Overlay::Settings) {
         match key.code {
-            KeyCode::Esc => app.close_overlay(),
-            KeyCode::Enter => app.select_picker_item(),
-            KeyCode::Backspace => app.pop_picker_char(),
-            KeyCode::Tab => cycle_picker_tab(app, 1),
-            KeyCode::BackTab => cycle_picker_tab(app, -1),
-            KeyCode::Up => app.move_picker_selection(-1),
-            KeyCode::Down => app.move_picker_selection(1),
-            KeyCode::PageUp => app.move_picker_selection(-10),
-            KeyCode::PageDown => app.move_picker_selection(10),
-            KeyCode::Home => app.move_picker_selection(-1_000_000),
-            KeyCode::End => app.move_picker_selection(1_000_000),
-            KeyCode::Char(ch) if !has_command_modifier(&key) => app.push_picker_char(ch),
+            KeyCode::Esc => {
+                app.close_overlay();
+            }
+            KeyCode::Char('l') if !has_command_modifier(&key) => {
+                let next = match app.config.language {
+                    Language::En => Language::Id,
+                    Language::Id => Language::En,
+                };
+                return vec![app.set_language(next)];
+            }
+            KeyCode::Char('t') if !has_command_modifier(&key) => {
+                let next = match app.config.theme {
+                    Theme::Dark => Theme::Light,
+                    Theme::Light => Theme::Dark,
+                };
+                return vec![app.set_theme(next)];
+            }
             _ => {}
         }
         return Vec::new();
     }
-    match key.code {
-        KeyCode::Esc => app.close_overlay(),
-        KeyCode::Enter => {
-            if matches!(app.overlay, Overlay::Error(_)) {
+    if matches!(app.overlay, Overlay::ConfirmEnd { .. }) {
+        match key.code {
+            KeyCode::Esc => {
                 app.close_overlay();
             }
+            KeyCode::Enter | KeyCode::Char('y') | KeyCode::Char('Y') => {
+                return app.confirm_end().into_iter().collect();
+            }
+            _ => {}
         }
-        _ => {}
+        return Vec::new();
+    }
+    if matches!(app.overlay, Overlay::ConfirmQuit) {
+        match key.code {
+            KeyCode::Esc => {
+                app.close_overlay();
+            }
+            KeyCode::Enter | KeyCode::Char('y') | KeyCode::Char('Y') => {
+                app.confirm_quit();
+            }
+            _ => {}
+        }
+        return Vec::new();
+    }
+    if matches!(app.overlay, Overlay::Error(_)) {
+        if matches!(key.code, KeyCode::Esc | KeyCode::Enter) {
+            app.close_overlay();
+        }
+        return Vec::new();
+    }
+    if matches!(app.overlay, Overlay::Help) {
+        if matches!(key.code, KeyCode::Esc | KeyCode::Char('?')) {
+            app.close_overlay();
+        }
+        return Vec::new();
     }
     Vec::new()
 }
@@ -91,6 +142,145 @@ fn handle_session_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     }
 }
 
+fn handle_title_key(app: &mut App, key: KeyEvent) -> bool {
+    if has_command_modifier(&key) {
+        return false;
+    }
+    match key.code {
+        KeyCode::Char(ch) => {
+            app.form.title.insert_char(ch);
+            app.form_error = None;
+            true
+        }
+        KeyCode::Backspace => {
+            app.form.title.backspace();
+            app.form_error = None;
+            true
+        }
+        KeyCode::Delete => {
+            app.form.title.delete();
+            app.form_error = None;
+            true
+        }
+        KeyCode::Left => {
+            app.form.title.left();
+            true
+        }
+        KeyCode::Right => {
+            app.form.title.right();
+            true
+        }
+        KeyCode::Home => {
+            app.form.title.home();
+            true
+        }
+        KeyCode::End => {
+            app.form.title.end();
+            true
+        }
+        _ => false,
+    }
+}
+
+fn handle_setup_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
+    match key.code {
+        KeyCode::Tab | KeyCode::Down => {
+            app.setup_focus = (app.setup_focus + 1) % 7;
+            Vec::new()
+        }
+        KeyCode::BackTab | KeyCode::Up => {
+            app.setup_focus = (app.setup_focus + 6) % 7;
+            Vec::new()
+        }
+        KeyCode::Enter => match app.setup_focus {
+            1 => {
+                app.open_topic_picker(TopicTarget::Topic);
+                Vec::new()
+            }
+            2 => {
+                app.open_topic_picker(TopicTarget::GameTag);
+                Vec::new()
+            }
+            3 => {
+                app.toggle_age();
+                Vec::new()
+            }
+            4 => {
+                app.toggle_orientation();
+                Vec::new()
+            }
+            5 => {
+                if app.live_status().is_some_and(|status| status.is_live()) {
+                    app.view_current_room().into_iter().collect()
+                } else {
+                    app.validate_and_submit().into_iter().collect()
+                }
+            }
+            6 => {
+                app.back_to_session();
+                Vec::new()
+            }
+            _ => Vec::new(),
+        },
+        KeyCode::Char(' ') | KeyCode::Left | KeyCode::Right => {
+            match app.setup_focus {
+                3 => app.toggle_age(),
+                4 => app.toggle_orientation(),
+                _ => {}
+            }
+            Vec::new()
+        }
+        KeyCode::Char('r') if !has_command_modifier(&key) && app.topics.is_none() => {
+            app.reload_topics().into_iter().collect()
+        }
+        KeyCode::Char('e') if !has_command_modifier(&key) => {
+            if app.live_status().is_some_and(|status| status.is_live()) {
+                app.request_end_existing();
+            }
+            Vec::new()
+        }
+        KeyCode::Char('a') if !has_command_modifier(&key) => {
+            app.back_to_session();
+            Vec::new()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn handle_credentials_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
+    if has_command_modifier(&key) {
+        return Vec::new();
+    }
+    match key.code {
+        KeyCode::Char('c') => app.copy(CopyTarget::StreamKey).into_iter().collect(),
+        KeyCode::Char('u') => app.copy(CopyTarget::ServerUrl).into_iter().collect(),
+        KeyCode::Char('f') => app.copy(CopyTarget::CombinedUrl).into_iter().collect(),
+        KeyCode::Char('g') => app.copy(CopyTarget::EncoderGuidance).into_iter().collect(),
+        KeyCode::Char('v') => {
+            app.toggle_reveal();
+            Vec::new()
+        }
+        KeyCode::Char('r') => app.refresh_status().into_iter().collect(),
+        KeyCode::Char('e') => {
+            app.request_end_current();
+            Vec::new()
+        }
+        KeyCode::Char('a') => {
+            app.back_to_session();
+            Vec::new()
+        }
+        KeyCode::Char('[') => {
+            app.cycle_quality(-1);
+            Vec::new()
+        }
+        KeyCode::Char(']') => {
+            app.cycle_quality(1);
+            Vec::new()
+        }
+        _ => Vec::new(),
+    }
+}
+
 pub fn handle_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
         app.request_quit();
@@ -99,7 +289,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     if !matches!(app.overlay, Overlay::None) {
         return handle_overlay_key(app, key);
     }
-    if is_text_input_focused(app) {
+    if app.screen == Screen::Setup && app.setup_focus == 0 && handle_title_key(app, key) {
         return Vec::new();
     }
     if !has_command_modifier(&key) {
@@ -121,7 +311,8 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> Vec<AppCommand> {
     }
     match app.screen {
         Screen::Session => handle_session_key(app, key),
-        Screen::Setup | Screen::Credentials => Vec::new(),
+        Screen::Setup => handle_setup_key(app, key),
+        Screen::Credentials => handle_credentials_key(app, key),
     }
 }
 
@@ -174,6 +365,67 @@ mod tests {
                 hashtag_ids: vec![5],
             }],
         }
+    }
+
+    fn verified_session(
+        source: SessionSource,
+        live: crate::tiktok::models::LiveStatus,
+        last_room: Option<&str>,
+    ) -> crate::session::VerifiedSession {
+        crate::session::VerifiedSession {
+            source,
+            cookies: crate::session::cookies::SessionCookies {
+                header: "sessionid=redacted".into(),
+            },
+            live_status: live,
+            last_room_id: last_room.map(str::to_string),
+            account_handle: Some("truegod4k".into()),
+        }
+    }
+
+    fn room_result() -> crate::tiktok::models::RoomResult {
+        use crate::tiktok::models::*;
+        use crate::tiktok::parse::RtmpCredentials;
+        RoomResult {
+            room_id: "7724".into(),
+            credentials: RtmpCredentials {
+                server_url: "rtmp://push-host/stage".into(),
+                stream_key: "stream-secret?sign=1".into(),
+                combined_url: "rtmp://push-host/stage/stream-secret?sign=1".into(),
+            },
+            candidate_resolutions: vec!["SD1".into(), "HD1".into()],
+            resolution_names: vec![
+                ("AUTO".into(), "Auto".into()),
+                ("HD1".into(), "720p".into()),
+            ],
+            hashtag: Some(Topic {
+                id: 5,
+                title: "Gaming".into(),
+            }),
+            applied: AppliedSettings {
+                title: FieldStatus::Unverified("Title was sent but not confirmed by TikTok".into()),
+                topic: FieldStatus::Applied,
+                age_restricted: FieldStatus::Applied,
+                game_tag: FieldStatus::NotRequested,
+            },
+        }
+    }
+
+    fn credentials_app() -> App {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Credentials;
+        app.active_session = Some(verified_session(
+            source("chrome:Default"),
+            crate::tiktok::models::LiveStatus::Live,
+            Some("7724"),
+        ));
+        app.room = Some(crate::app::LiveRoom {
+            result: room_result(),
+            existing: false,
+            live_status: crate::tiktok::models::LiveStatus::Live,
+        });
+        app.selected_quality = 0;
+        app
     }
 
     #[test]
@@ -239,5 +491,110 @@ mod tests {
         let mut app = App::new(Config::default());
         let _ = handle_key(&mut app, key(KeyCode::Char('q')));
         assert!(app.quit);
+    }
+
+    #[test]
+    fn credentials_c_copies_stream_key_command() {
+        let mut app = credentials_app();
+        let commands = handle_key(&mut app, key(KeyCode::Char('c')));
+        assert_eq!(commands.len(), 1);
+        assert!(matches!(
+            &commands[0],
+            AppCommand::Copy { label: crate::events::CopyTarget::StreamKey, text }
+                if text == "stream-secret?sign=1"
+        ));
+    }
+
+    #[test]
+    fn credentials_e_opens_confirm_before_ending() {
+        let mut app = credentials_app();
+        let commands = handle_key(&mut app, key(KeyCode::Char('e')));
+        assert!(commands.is_empty());
+        assert_eq!(
+            app.overlay,
+            Overlay::ConfirmEnd {
+                room_id: "7724".into()
+            }
+        );
+    }
+
+    #[test]
+    fn confirm_end_enter_emits_end_stream() {
+        let mut app = credentials_app();
+        let _ = handle_key(&mut app, key(KeyCode::Char('e')));
+        let commands = handle_key(&mut app, key(KeyCode::Enter));
+        assert!(matches!(
+            commands.as_slice(),
+            [AppCommand::EndStream { room_id, .. }] if room_id == "7724"
+        ));
+        assert!(app.overlay.is_none());
+    }
+
+    #[test]
+    fn setup_enter_on_topic_opens_picker() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 1;
+        app.topics = Some(catalog());
+        let commands = handle_key(&mut app, key(KeyCode::Enter));
+        assert!(commands.is_empty());
+        assert!(matches!(app.overlay, Overlay::TopicPicker(_)));
+        assert!(!app.picker_items().is_empty());
+    }
+
+    #[test]
+    fn typing_in_title_edits_without_command() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 0;
+        for ch in ['a', 'q', 'b'] {
+            let commands = handle_key(&mut app, key(KeyCode::Char(ch)));
+            assert!(commands.is_empty());
+        }
+        assert_eq!(app.form.title.value(), "aqb");
+        assert!(!app.quit);
+    }
+
+    #[test]
+    fn settings_toggles_language_and_returns_save_config() {
+        let mut app = App::new(Config::default());
+        app.overlay = Overlay::Settings;
+        let commands = handle_key(&mut app, key(KeyCode::Char('l')));
+        assert!(matches!(commands.as_slice(), [AppCommand::SaveConfig]));
+        assert_eq!(app.config.language, crate::config::Language::Id);
+        let commands = handle_key(&mut app, key(KeyCode::Char('t')));
+        assert!(matches!(commands.as_slice(), [AppCommand::SaveConfig]));
+        assert_eq!(app.config.theme, crate::config::Theme::Light);
+    }
+
+    #[test]
+    fn left_right_change_quality_selection_clamped() {
+        let mut app = credentials_app();
+        let _ = handle_key(&mut app, key(KeyCode::Char(']')));
+        assert_eq!(app.selected_quality, 1);
+        let _ = handle_key(&mut app, key(KeyCode::Char(']')));
+        assert_eq!(app.selected_quality, 1);
+        let _ = handle_key(&mut app, key(KeyCode::Char('[')));
+        assert_eq!(app.selected_quality, 0);
+        let _ = handle_key(&mut app, key(KeyCode::Char('[')));
+        assert_eq!(app.selected_quality, 0);
+    }
+
+    #[test]
+    fn setup_live_enter_views_current_room() {
+        let mut app = App::new(Config::default());
+        app.screen = crate::app::Screen::Setup;
+        app.setup_focus = 5;
+        app.active_session = Some(verified_session(
+            source("chrome:Default"),
+            crate::tiktok::models::LiveStatus::Live,
+            Some("7724"),
+        ));
+        let commands = handle_key(&mut app, key(KeyCode::Enter));
+        assert!(matches!(
+            commands.as_slice(),
+            [AppCommand::CreateRoom { request, .. }] if request.title == "Live"
+        ));
+        assert!(app.busy);
     }
 }

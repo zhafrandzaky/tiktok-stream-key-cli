@@ -1,0 +1,40 @@
+ ● TikTok Live Studio CLI  ·  RTMP Credentials  ·  Chrome — Default                                           EN · DARK
+ ╭ RTMP Credentials ─────────────────────────────────────────╮ ╭ Live Status & Applied Settings ──────────────────────╮
+ │                                                           │ │                                                      │
+ │ Server URL                                                │ │ ● LIVE                                               │
+ │ rtmp://push-host/stage                                    │ │ Applied settings                                     │
+ │ Stream Key                                                │ │ Topic: ✓ Applied                                     │
+ │ ••••••••••••                                              │ │ Title: ⚠ Unverified — Title was sent but not         │
+ │ Combined URL                                              │ │ confirmed by TikTok                                  │
+ │ rtmp://push-host/stage/••••••••••••                       │ │ Age restriction: ✓ Applied                           │
+ │ Room ID: 7724                                             │ │ Game tag: — Not requested                            │
+ │                                                           │ │                                                      │
+ │                                                           │ │ Encoder guidance (OBS, Streamlabs, Prism, etc.)      │
+ │                                                           │ │ Quality: Auto · AUTO · available   [ / ]             │
+ │                                                           │ │ 1080 × 1920 (portrait) · 60 fps · 6000 kbps CBR ·    │
+ │                                                           │ │ keyframe 1s                                          │
+ │                          ╭ End Stream? ─────────────────────────────────────────────────╮                          │
+ │                          │                                                              │                          │
+ │                          │ End the live room 7724? Viewers will be disconnected.        │                          │
+ │                          │                                                              │                          │
+ │                          │ Enter/y Confirm · Esc Cancel                                 │                          │
+ │                          │                                                              │                          │
+ │                          │                                                              │                          │
+ │                          │                                                              │                          │
+ │                          ╰──────────────────────────────────────────────────────────────╯                          │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ │                                                           │ │                                                      │
+ ╰───────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────╯
+ Enter/y Confirm · Esc Cancel

@@ -1,0 +1,24 @@
+ ● TikTok Live Studio CLI  ·  Persiapan Siaran  ·  Chrome — Default   ID · DARK
+ ╭ Persiapan Siaran ──────────────────────────────────────────────────────────╮
+ │                                                                            │
+ │ Sumber: Chrome — Default · @truegod4k                                      │
+ │ ▸ Judul  24/100                                                            │
+ │    Ngobrol santai malam ini▌                                               │
+ │   Topik: Gaming (5)                                                        │
+ │   Game tag (opsional): Tidak ada                                           │
+ │   Batas usia:  [Nonaktif]    [18+]                                         │
+ │   Dikirim sebagai age_restricted=4; TikTok mungkin tidak menyimpannya.     │
+ │   Orientasi:  [Potret]    [Lanskap]                                        │
+ │    [ Buat Siaran ]                                                         │
+ │    [ Ganti Sesi ]                                                          │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ Tab Pindah · Enter · r Topik · e Akhiri · a Sesi · ? Bantuan · q Keluar

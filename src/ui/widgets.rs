@@ -3,6 +3,28 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, BorderType};
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+pub fn truncate_width(text: &str, max_width: usize) -> String {
+    if UnicodeWidthStr::width(text) <= max_width {
+        return text.to_string();
+    }
+    if max_width == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut width = 0usize;
+    for ch in text.chars() {
+        let char_width = UnicodeWidthChar::width(ch).unwrap_or(0);
+        if width + char_width > max_width.saturating_sub(1) {
+            break;
+        }
+        out.push(ch);
+        width += char_width;
+    }
+    out.push('…');
+    out
+}
 
 pub fn modal_area(area: Rect, width: u16, height: u16) -> Rect {
     let width = width.min(area.width);

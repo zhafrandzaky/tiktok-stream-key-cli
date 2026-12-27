@@ -1,0 +1,40 @@
+ ● TikTok Live Studio CLI  ·  Session  ·  No session                                                          EN · DARK
+ ╭ Session ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │      ╭ Help ───────────────────────────────────────────────────────────────────────────────────────────────╮       │
+ │      │                                                                                                     │       │
+ │      │ Global: ? Help · s Settings · q Quit · Ctrl+C Quit                                                  │       │
+ │      │ Session: ↑↓ Select · Enter Use session · r Rescan                                                   │       │
+ │      │ Setup: Tab Move · Enter Activate · type to edit title · a Switch session · e End live               │       │
+ │      │ Credentials: c Key · u Server · f Combined URL · g Guidance · v Reveal · [ ] Quality · r Refresh ·  │       │
+ │      │ e End · a Session                                                                                   │       │
+ │      │ Topic picker: type to search · Tab tabs · ↑↓ move · Enter select · Esc cancel                       │       │
+ │      │                                                                                                     │       │
+ │      │ Press Esc or ? to close                                                                             │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      │                                                                                                     │       │
+ │      ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯       │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ │                                                                                                                    │
+ ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Press Esc or ? to close

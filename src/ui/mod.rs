@@ -44,7 +44,39 @@ pub fn render(frame: &mut Frame, app: &App) {
     render_header(frame, chunks[0], app, &pal);
     render_main(frame, chunks[1], app, &pal);
     render_footer(frame, chunks[2], app, &pal);
+    render_toast(frame, area, app, &pal);
     overlays::render_overlay(frame, area, app, &pal);
+}
+
+fn render_toast(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
+    let Some(toast) = &app.toast else {
+        return;
+    };
+    let color = match toast.kind {
+        crate::app::ToastKind::Info => pal.accent,
+        crate::app::ToastKind::Success => pal.success,
+        crate::app::ToastKind::Warning => pal.warning,
+        crate::app::ToastKind::Error => pal.error,
+    };
+    let text = widgets::truncate_width(
+        &format!(" {} ", toast.message),
+        area.width.saturating_sub(4) as usize,
+    );
+    let width = (unicode_width::UnicodeWidthStr::width(text.as_str()) as u16 + 2)
+        .min(area.width.saturating_sub(2));
+    if width == 0 || area.height < 3 {
+        return;
+    }
+    let rect = Rect::new(
+        area.right().saturating_sub(width + 1),
+        area.bottom() - 2,
+        width,
+        1,
+    );
+    frame.render_widget(
+        Paragraph::new(text).style(Style::default().bg(pal.surface).fg(color)),
+        rect,
+    );
 }
 
 fn screen_title(lang: crate::config::Language, screen: Screen) -> &'static str {
@@ -109,16 +141,8 @@ fn render_header(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
 fn render_main(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
     match app.screen {
         Screen::Session => screens::session::render(frame, area, app, pal),
-        Screen::Setup | Screen::Credentials => {
-            let lang = app.config.language;
-            let title = screen_title(lang, app.screen);
-            let block = widgets::card_block(format!(" {title} "), pal);
-            let paragraph = Paragraph::new("…")
-                .block(block)
-                .style(Style::default().bg(pal.background).fg(pal.muted))
-                .alignment(Alignment::Center);
-            frame.render_widget(paragraph, area);
-        }
+        Screen::Setup => screens::setup::render(frame, area, app, pal),
+        Screen::Credentials => screens::credentials::render(frame, area, app, pal),
     }
 }
 
@@ -126,9 +150,14 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
     let lang = app.config.language;
     let hint = match &app.overlay {
         Overlay::TopicPicker(_) => tr(lang, "topic_picker.hints"),
-        _ => match app.screen {
+        Overlay::Settings => tr(lang, "settings.hints"),
+        Overlay::ConfirmEnd { .. } | Overlay::ConfirmQuit => tr(lang, "confirm.hints"),
+        Overlay::Help => tr(lang, "help.close"),
+        Overlay::Error(_) => tr(lang, "error.hints"),
+        Overlay::None => match app.screen {
             Screen::Session => tr(lang, "session.footer"),
-            Screen::Setup | Screen::Credentials => tr(lang, "screen.footer_global"),
+            Screen::Setup => tr(lang, "setup.footer"),
+            Screen::Credentials => tr(lang, "credentials.footer"),
         },
     };
     frame.render_widget(
