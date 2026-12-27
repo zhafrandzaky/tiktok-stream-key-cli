@@ -1,0 +1,24 @@
+ ● TikTok Live Studio CLI  ·  Session  ·  Chrome — Default            EN · DARK
+ ╭ Session ───────────────────────────────────────────────────────────────────╮
+ │                                                                            │
+ │ Choose a browser session. Switching replaces the active account.           │
+ │                                                                            │
+ │   Firefox — default-release  ● Verified                                    │
+ │ ▸ Chrome — Default  ● Verified  ● LIVE  @truegod4k                         │
+ │   Chromium — Default  ○ Not logged in                                      │
+ │   Chrome — Profile 1  ! Expired                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ │                                                                            │
+ ╰────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ Select · Enter Use session · r Rescan · s Settings · ? Help · q Quit

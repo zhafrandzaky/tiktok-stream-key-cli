@@ -1,7 +1,10 @@
+pub mod input;
+pub mod overlays;
+pub mod screens;
 pub mod theme;
 pub mod widgets;
 
-use crate::app::{App, Screen};
+use crate::app::{App, Overlay, Screen};
 use crate::i18n::tr;
 use ratatui::backend::TestBackend;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
@@ -28,6 +31,10 @@ pub fn render(frame: &mut Frame, app: &App) {
         frame.render_widget(message, chunks[1]);
         return;
     }
+    frame.render_widget(
+        ratatui::widgets::Block::new().style(Style::default().bg(pal.background)),
+        area,
+    );
     let chunks = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(0),
@@ -37,6 +44,7 @@ pub fn render(frame: &mut Frame, app: &App) {
     render_header(frame, chunks[0], app, &pal);
     render_main(frame, chunks[1], app, &pal);
     render_footer(frame, chunks[2], app, &pal);
+    overlays::render_overlay(frame, area, app, &pal);
 }
 
 fn screen_title(lang: crate::config::Language, screen: Screen) -> &'static str {
@@ -99,19 +107,30 @@ fn render_header(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
 }
 
 fn render_main(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
-    let lang = app.config.language;
-    let title = screen_title(lang, app.screen);
-    let block = widgets::card_block(format!(" {title} "), pal);
-    let paragraph = Paragraph::new("…")
-        .block(block)
-        .style(Style::default().bg(pal.background).fg(pal.muted))
-        .alignment(Alignment::Center);
-    frame.render_widget(paragraph, area);
+    match app.screen {
+        Screen::Session => screens::session::render(frame, area, app, pal),
+        Screen::Setup | Screen::Credentials => {
+            let lang = app.config.language;
+            let title = screen_title(lang, app.screen);
+            let block = widgets::card_block(format!(" {title} "), pal);
+            let paragraph = Paragraph::new("…")
+                .block(block)
+                .style(Style::default().bg(pal.background).fg(pal.muted))
+                .alignment(Alignment::Center);
+            frame.render_widget(paragraph, area);
+        }
+    }
 }
 
 fn render_footer(frame: &mut Frame, area: Rect, app: &App, pal: &Palette) {
     let lang = app.config.language;
-    let hint = tr(lang, "screen.footer_global");
+    let hint = match &app.overlay {
+        Overlay::TopicPicker(_) => tr(lang, "topic_picker.hints"),
+        _ => match app.screen {
+            Screen::Session => tr(lang, "session.footer"),
+            Screen::Setup | Screen::Credentials => tr(lang, "screen.footer_global"),
+        },
+    };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
             format!(" {hint} "),
